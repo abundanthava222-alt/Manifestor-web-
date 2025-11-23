@@ -1,0 +1,15 @@
+{
+  "short_name": "Manifestor",
+  "name": "Manifestor — Manifestation App",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ],
+  "start_url": "/?homescreen=1",
+  "display": "standalone",
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff"
+}

@@ -1,0 +1,220 @@
+/* Manifestor web app (local-only, PWA-friendly) */
+const LS = {
+  AFF: "manifestor_affirmations_v1",
+  JOUR: "manifestor_journal_v1",
+  HAB: "manifestor_habits_v1",
+  VISION: "manifestor_vision_v1",
+  SETTINGS: "manifestor_settings_v1"
+};
+
+function $(sel){return document.querySelector(sel)}
+function $all(sel){return Array.from(document.querySelectorAll(sel))}
+
+// --- Utilities
+function load(key, fallback){ try{ const v = localStorage.getItem(key); return v? JSON.parse(v): fallback }catch(e){return fallback}}
+function save(key, v){ localStorage.setItem(key, JSON.stringify(v)) }
+function todayIso(){ return new Date().toISOString().slice(0,10) }
+
+// --- Initial Data
+let affirmations = load(LS.AFF, [
+  {id: cryptoRandomId(), text: "I am deserving of my dreams.", fav:false},
+  {id: cryptoRandomId(), text: "Abundance flows to me easily.", fav:false},
+  {id: cryptoRandomId(), text: "I take inspired action daily.", fav:false}
+]);
+let journal = load(LS.JOUR, []);
+let habits = load(LS.HAB, []); // {id,title, completedDates:[ "2025-11-23", ... ]}
+let vision = load(LS.VISION, []); // array of dataURLs
+let settings = load(LS.SETTINGS, {reminderTime: null});
+
+function cryptoRandomId(){ return Math.random().toString(36).slice(2,10) }
+
+// --- Tab navigation
+$all(".tab").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    $all(".tab").forEach(b=>b.classList.remove("active"));
+    btn.classList.add("active");
+    const t = btn.dataset.tab;
+    $all(".view").forEach(v=>v.classList.remove("active"));
+    document.getElementById(t).classList.add("active");
+  });
+});
+
+// --- Renderers
+function renderAffirmations(){
+  const el = $("#affirmList"); el.innerHTML = "";
+  affirmations.forEach(a=>{
+    const li = document.createElement("li");
+    li.innerHTML = `<div style="flex:1"><strong>${a.fav? "★ ":""}</strong> ${escapeHtml(a.text)}</div>
+      <div style="display:flex;gap:8px">
+        <button data-id="${a.id}" class="btn-fav" title="Favorite">${a.fav? "💖":"♡"}</button>
+        <button data-id="${a.id}" class="btn-edit">Edit</button>
+        <button data-id="${a.id}" class="btn-del">Delete</button>
+      </div>`;
+    el.appendChild(li);
+  });
+  // handlers
+  $all(".btn-del").forEach(b=>b.onclick = e=>{
+    const id = b.dataset.id; affirmations = affirmations.filter(x=>x.id!==id); save(LS.AFF, affirmations); renderAffirmations();
+  });
+  $all(".btn-fav").forEach(b=>b.onclick = e=>{
+    const id = b.dataset.id; const a = affirmations.find(x=>x.id===id); if(a){ a.fav = !a.fav; save(LS.AFF, affirmations); renderAffirmations(); renderToday(); }
+  });
+  $all(".btn-edit").forEach(b=>b.onclick = e=>{
+    const id = b.dataset.id; const a = affirmations.find(x=>x.id===id);
+    if(!a) return;
+    const t = prompt("Edit affirmation", a.text);
+    if(t!==null){ a.text = t.trim(); save(LS.AFF, affirmations); renderAffirmations(); renderToday(); }
+  });
+}
+
+function renderToday(){
+  const favs = affirmations.filter(a=>a.fav);
+  const pool = favs.length? favs : affirmations;
+  if(!pool.length){ $("#todayAffirmation").textContent = "Add an affirmation to get started."; return; }
+  const pick = pool[Math.floor(Math.random()*pool.length)];
+  $("#todayAffirmation").textContent = pick.text;
+  $("#btn-fav").dataset.id = pick.id;
+  $("#btn-fav").textContent = pick.fav? "💖":"♡";
+}
+
+function renderVision(){
+  const grid = $("#visionGrid"); grid.innerHTML = "";
+  vision.forEach((dataUrl, idx)=>{
+    const wrapper = document.createElement("div");
+    const img = document.createElement("img"); img.src = dataUrl;
+    img.alt = "vision";
+    wrapper.appendChild(img);
+    const del = document.createElement("button"); del.textContent = "Remove"; del.className="danger";
+    del.style.width = "100%"; del.onclick = ()=>{ if(confirm("Remove this image?")){ vision.splice(idx,1); save(LS.VISION, vision); renderVision(); } };
+    wrapper.appendChild(del);
+    grid.appendChild(wrapper);
+  });
+}
+
+function renderJournal(){
+  const list = $("#journalList"); list.innerHTML = "";
+  journal.forEach(e=>{
+    const li = document.createElement("li");
+    const d = new Date(e.date);
+    li.innerHTML = `<div style="flex:1"><small>${d.toLocaleString()}</small><div>${escapeHtml(e.text)}</div></div>
+      <div><button data-id="${e.id}" class="del-j">Delete</button></div>`;
+    list.appendChild(li);
+  });
+  $all(".del-j").forEach(b=>b.onclick = ()=>{
+    const id = b.dataset.id; journal = journal.filter(x=>x.id!==id); save(LS.JOUR, journal); renderJournal();
+  });
+}
+
+function renderHabits(){
+  const list = $("#habitList"); list.innerHTML = "";
+  habits.forEach(h=>{
+    const li = document.createElement("li");
+    const done = h.completedDates && h.completedDates.includes(todayIso());
+    li.innerHTML = `<div style="display:flex;align-items:center;gap:10px">
+      <button class="toggle" data-id="${h.id}">${done? "✅":"⚪"}</button>
+      <div>${escapeHtml(h.title)}</div>
+      </div>
+      <div><button data-id="${h.id}" class="del-h">Remove</button></div>`;
+    list.appendChild(li);
+  });
+  $all(".toggle").forEach(b=>b.onclick = ()=>{
+    const id = b.dataset.id; const h = habits.find(x=>x.id===id); if(!h) return;
+    h.completedDates = h.completedDates || [];
+    const today = todayIso();
+    if(h.completedDates.includes(today)) h.completedDates = h.completedDates.filter(d=>d!==today);
+    else h.completedDates.push(today);
+    save(LS.HAB, habits); renderHabits();
+  });
+  $all(".del-h").forEach(b=>b.onclick = ()=>{
+    const id = b.dataset.id; if(confirm("Remove habit?")){ habits = habits.filter(x=>x.id!==id); save(LS.HAB,habits); renderHabits(); }
+  });
+}
+
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])) }
+
+// --- Wire UI
+$("#addAffirm").onclick = ()=>{
+  const t = $("#affirmText").value.trim(); if(!t) return alert("Write an affirmation");
+  affirmations.unshift({id:cryptoRandomId(), text:t, fav:false}); save(LS.AFF,affirmations); $("#affirmText").value=""; renderAffirmations(); renderToday();
+};
+
+$("#btn-random").onclick = ()=> renderToday();
+$("#btn-fav").onclick = ()=>{
+  const id = $("#btn-fav").dataset.id; const a = affirmations.find(x=>x.id===id); if(a){ a.fav = !a.fav; save(LS.AFF,affirmations); renderAffirmations(); renderToday(); }
+};
+
+// Vision upload
+$("#visionUpload").addEventListener("change", (ev)=>{
+  const files = Array.from(ev.target.files).slice(0,12);
+  files.forEach(file=>{
+    const reader = new FileReader();
+    reader.onload = e=>{
+      vision.unshift(e.target.result);
+      save(LS.VISION, vision);
+      renderVision();
+    };
+    reader.readAsDataURL(file);
+  });
+  ev.target.value = "";
+});
+
+// clear vision
+$("#clearVision").onclick = ()=>{
+  if(confirm("Clear vision board?")){ vision = []; save(LS.VISION, vision); renderVision(); }
+};
+
+// Journal
+$("#saveJournal").onclick = ()=>{
+  const text = $("#journalText").value.trim(); if(!text) return alert("Write an entry");
+  journal.unshift({id:cryptoRandomId(), date:new Date().toISOString(), text}); save(LS.JOUR, journal); $("#journalText").value=""; renderJournal();
+};
+
+// Habits
+$("#addHabit").onclick = ()=>{
+  const t = $("#habitText").value.trim(); if(!t) return alert("Type a habit");
+  habits.unshift({id:cryptoRandomId(), title:t, completedDates:[]}); save(LS.HAB, habits); $("#habitText").value=""; renderHabits();
+};
+
+// Settings modal
+$("#btn-open-settings").onclick = ()=> { $("#settingsModal").classList.remove("hidden"); $("#reminderTime").value = settings.reminderTime || ""; }
+$("#btn-close-settings").onclick = ()=> $("#settingsModal").classList.add("hidden");
+$("#btn-save-settings").onclick = ()=>{
+  settings.reminderTime = $("#reminderTime").value || null; save(LS.SETTINGS, settings); alert("Saved. Note: scheduled notifications may not fire when the app is closed on iOS."); $("#settingsModal").classList.add("hidden");
+};
+
+// Notifications (requires permission; limited on iOS)
+$("#btn-enable-notifs").onclick = async ()=>{
+  if(!("Notification" in window)) return alert("Notifications not supported by this browser.");
+  const perm = await Notification.requestPermission();
+  if(perm === "granted") {
+    alert("Notifications permitted. App will try to show reminders when open.");
+    scheduleReminderIfNeeded();
+  } else alert("Notifications blocked.");
+};
+
+function scheduleReminderIfNeeded(){
+  // Only schedule if perm granted and a time is set. This only works while the page is open.
+  if(Notification.permission !== "granted" || !settings.reminderTime) return;
+  // Clear any existing timers saved in memory
+  if(window._manifestorTimeout) clearTimeout(window._manifestorTimeout);
+  const [h,m] = settings.reminderTime.split(":").map(Number);
+  const now = new Date();
+  let next = new Date();
+  next.setHours(h, m, 0, 0);
+  if(next <= now) next.setDate(next.getDate() + 1);
+  const ms = next - now;
+  window._manifestorTimeout = setTimeout(()=>{
+    new Notification("Manifestation practice", { body: "Take a moment for your practice ✨" });
+    // schedule next one for 24 hours later
+    window._manifestorTimeout = setTimeout(scheduleReminderIfNeeded, 24*60*60*1000);
+  }, ms);
+}
+
+// On load
+renderAffirmations(); renderVision(); renderJournal(); renderHabits(); renderToday();
+if(settings.reminderTime) scheduleReminderIfNeeded();
+
+// Register service worker
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').catch(e=>console.log('SW reg failed:', e));
+}

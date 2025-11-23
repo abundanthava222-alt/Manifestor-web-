@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Manifestor — Manifestation App</title>
+
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
+
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>Manifestor ✨</h1>
+      <button id="btn-open-settings" class="icon-btn">⚙️</button>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="home">Home</button>
+      <button class="tab" data-tab="vision">Vision</button>
+      <button class="tab" data-tab="journal">Journal</button>
+      <button class="tab" data-tab="habits">Practice</button>
+    </nav>
+
+    <main>
+      <!-- HOME -->
+      <section id="home" class="view active">
+        <div class="card" id="dailyCard">
+          <h2>Today's Affirmation</h2>
+          <p id="todayAffirmation">Loading…</p>
+          <div class="card-actions">
+            <button id="btn-random">New Affirmation</button>
+            <button id="btn-fav" title="Favorite">♡</button>
+          </div>
+        </div>
+
+        <div class="list-wrap">
+          <h3>Affirmations</h3>
+          <ul id="affirmList"></ul>
+          <div class="row">
+            <input id="affirmText" placeholder="Write an affirmation…" />
+            <button id="addAffirm">Add</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISION -->
+      <section id="vision" class="view">
+        <div class="list-wrap">
+          <h3>Vision Board</h3>
+          <div class="row">
+            <input id="visionUpload" type="file" accept="image/*" multiple />
+            <button id="clearVision" class="danger">Clear</button>
+          </div>
+          <div id="visionGrid" class="grid"></div>
+        </div>
+      </section>
+
+      <!-- JOURNAL -->
+      <section id="journal" class="view">
+        <div class="list-wrap">
+          <h3>Journal</h3>
+          <textarea id="journalText" placeholder="Write with intention…"></textarea>
+          <div class="row">
+            <button id="saveJournal">Save Entry</button>
+          </div>
+          <ul id="journalList"></ul>
+        </div>
+      </section>
+
+      <!-- HABITS -->
+      <section id="habits" class="view">
+        <div class="list-wrap">
+          <h3>Practice / Habits</h3>
+          <div class="row">
+            <input id="habitText" placeholder="e.g. Visualize 5 minutes" />
+            <button id="addHabit">Add</button>
+          </div>
+          <ul id="habitList"></ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal hidden">
+      <div class="modal-inner">
+        <h3>Settings</h3>
+        <label>
+          Daily reminder time:
+          <input type="time" id="reminderTime" />
+        </label>
+        <div class="row">
+          <button id="btn-enable-notifs">Enable Notifications</button>
+          <button id="btn-save-settings">Save</button>
+        </div>
+        <p class="small">Note: iOS Safari cannot reliably deliver scheduled background notifications when the app is closed. See instructions after install for a reliable reminder workaround.</p>
+        <button id="btn-close-settings" class="close">Close</button>
+      </div>
+    </div>
+
+    <footer>
+      <small>Works offline. Add to Home Screen for best experience.</small>
+    </footer>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
